@@ -33,10 +33,10 @@ cells = [
 | ① 檢查＋安裝 | GPU／驅動不符就停下，不安裝；通過才裝 ComfyUI＋節點 | 約 1 分鐘 |
 | ② 啟動 | 背景啟動 ComfyUI，工作流放進清單 | 約 1 分鐘 |
 | ③ 開介面 | Colab 內建代理（推薦）；③-b 是 cloudflare 備援 | 數秒 |
-| ④ 下載模型 | 約 37 GB（ComfyUI 確定正常才下載） | 約 1 分鐘 |
+| ④ 下載模型 | 約 39 GB（ComfyUI 確定正常再下載） | 依下載速度而定 |
 | ⑤ 上傳照片 | 人物照一張 | — |
 | ⑥ 貼提示詞 | 用 H3 提示詞 skill 產生後整段貼上 | — |
-| ⑦ 生成 | 10 秒影片 | 約 4 分鐘 |
+| ⑦ 生成 | 10 秒影片 | 依 GPU 和解析度而定 |
 
 只想用介面操作節點：跑 ①②③④ 就好。只想用表單生成影片：③ 可以跳過。
 
@@ -44,9 +44,9 @@ cells = [
 
 **交給桌面版 AI 生成**：跑 ①②③-b④，把 ③-b 的網址交給裝了 `h3-colab-digital-human` skill 的 AI（skill 在 repo 的 `skills/`）。
 
-模型：`Minimax-h3_Singularity_x_10Eros-Max_PRISM`（int8，加速已融合，6 步）＋官方 Qwen3-VL 文字編碼器與 VAE。授權依照各來源模型。
+模型為 OliviaRossi 的 TriPrism TurboFusion（原生 INT8 ConvRot），搭配官方 Qwen3-VL 文字編碼器與 VAE。建議用 Euler 8 步，影像流位移 12、聲音流位移 3。授權依照各來源模型。
 
-最新版：<https://github.com/dseditor/minimax-h3-colab>"""),
+最新版：<https://github.com/chengfengguo727-cmd/minimax-h3-colab>"""),
     code("#@title ① 檢查環境＋安裝 ComfyUI（GPU 或驅動不符就停下，不會安裝）\nFIX_SRC = " + repr(fix_src) + """
 import torch, shutil, subprocess, sys, os
 from pathlib import Path
@@ -155,7 +155,7 @@ for i in range(60):
         url = m.group(0); break
 print('👉 ComfyUI 介面：', url or '（沒拿到網址，看 /content/cloudflared.log）')
 """),
-    code("""#@title ④ 下載模型（約 37 GB）
+    code("""#@title ④ 下載模型（約 39 GB）
 # 預設直接從 Hugging Face 下載（最快）。HF 權杖已在 ① 讀入。
 # 只有在 Hugging Face 撞到流量上限時，才勾選 USE_DRIVE_CACHE：
 #   勾選後會從「我的雲端硬碟/H3_models」複製（比 HF 慢），雲端硬碟沒有的檔案才去 HF 抓並順便存一份。
@@ -168,7 +168,7 @@ if USE_DRIVE_CACHE:
     drive.mount('/content/drive')
     CACHE = Path('/content/drive/MyDrive/H3_models'); CACHE.mkdir(parents=True, exist_ok=True)
 files = [
-    ('OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM', 'Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors', 'diffusion_models'),
+    ('OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion', 'Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_int8_convrot.safetensors', 'diffusion_models'),
     ('Comfy-Org/MiniMax-H3', 'text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', 'text_encoders'),
     ('Comfy-Org/MiniMax-H3', 'vae/minimax_h3_video_vae_int8_convrot.safetensors', 'vae'),
     ('Comfy-Org/MiniMax-H3', 'vae/minimax_h3_audio_vae_fp32.safetensors', 'vae'),
@@ -282,15 +282,15 @@ HEAD_BASIC = md("""# MiniMax H3｜ComfyUI 基礎版（Colab）
 | ① 檢查＋安裝 | GPU／驅動不符就停下，不安裝；通過才裝 ComfyUI＋節點管理器＋ListHelper | 約 1 分鐘 |
 | ② 啟動 | 背景啟動 ComfyUI | 約 1 分鐘 |
 | ③ 開介面 | Colab 內建代理（推薦）；③-b 是 cloudflare 備援 | 數秒 |
-| ④ 下載模型 | 約 37 GB（ComfyUI 確定正常才下載） | 約 1 分鐘 |
+| ④ 下載模型 | 約 39 GB（ComfyUI 確定正常再下載） | 依下載速度而定 |
 
 想直接做「會說話的數字人」：改開同一個 repo 的 `H3_Digital_Human.ipynb`。
 
 **Hugging Face 權杖（建議）**：左側欄「🔑 密鑰」新增 `HF_TOKEN`（請用**唯讀**權杖），並開啟「筆記本存取權」。
 
-模型：`Minimax-h3_Singularity_x_10Eros-Max_PRISM`（int8，加速已融合，6 步）＋官方 Qwen3-VL 文字編碼器與 VAE。授權依照各來源模型。
+模型為 OliviaRossi 的 TriPrism TurboFusion（原生 INT8 ConvRot），搭配官方 Qwen3-VL 文字編碼器與 VAE。建議用 Euler 8 步，影像流位移 12、聲音流位移 3。授權依照各來源模型。
 
-最新版：<https://github.com/dseditor/minimax-h3-colab>""")
+最新版：<https://github.com/chengfengguo727-cmd/minimax-h3-colab>""")
 
 C2_BASIC = without(cells[2],
     '＋把 H3 數字人工作流放進清單\nUI_WORKFLOW = ' + repr(ui_wf),
@@ -337,7 +337,7 @@ TOYBOX = [
 
 **Hugging Face 權杖（建議）**：左側欄「🔑 密鑰」新增 `HF_TOKEN`（請用**唯讀**權杖），並開啟「筆記本存取權」。
 
-模型：`Minimax-h3_Singularity_x_10Eros-Max_PRISM`（int8）＋官方 Qwen3-VL 文字編碼器與 VAE；LoRA、語意橋、潛空間放大器與改寫模型鏡像在 [dseditor/minimax-h3-studio-assets](https://huggingface.co/dseditor/minimax-h3-studio-assets)（各檔來源見該頁）。授權依照各來源模型。
+主模型為 OliviaRossi 的 TriPrism TurboFusion（原生 INT8 ConvRot），搭配官方 Qwen3-VL 文字編碼器與 VAE。動作和風格 LoRA、語意橋、潛空間放大器與改寫模型鏡像在 [dseditor/minimax-h3-studio-assets](https://huggingface.co/dseditor/minimax-h3-studio-assets)（各檔來源見該頁）。授權依照各來源模型。
 
 最新版：<https://github.com/chengfengguo727-cmd/minimax-h3-colab>"""),
     code("""#@title ① 檢查環境＋安裝 ComfyUI、節點與 H3 Toybox（GPU 或驅動不符就停下，不會安裝）
@@ -413,14 +413,12 @@ if USE_DRIVE_CACHE:
     CACHE = Path('/content/drive/MyDrive/H3_models'); CACHE.mkdir(parents=True, exist_ok=True)
 ASSETS = 'dseditor/minimax-h3-studio-assets'
 files = [  # (repo, 檔案, 放到 models/ 底下的哪裡)
-    ('OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM', 'Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors', 'diffusion_models'),
+    ('OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion', 'Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_int8_convrot.safetensors', 'diffusion_models'),
     ('Comfy-Org/MiniMax-H3', 'text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors', 'text_encoders'),
     ('Comfy-Org/MiniMax-H3', 'vae/minimax_h3_video_vae_int8_convrot.safetensors', 'vae'),
     ('Comfy-Org/MiniMax-H3', 'vae/minimax_h3_audio_vae_fp32.safetensors', 'vae'),
-    # pika flex Ref2VA（2026-11-04 取代 dmad）：影片與 32×32 TTS 共用這一顆
-    ('Comfy-Org/MiniMax-H3', 'loras/pika_h3_flex_ref2va_v1_bf16.safetensors', 'loras'),
+    # TriPrism TurboFusion 已融合 Pika Flex 和 Larry Turbo。
 ] + [(ASSETS, f, str(Path(f).parent)) for f in [
-    'loras/minimax_h3_turbo_v4_step600_ema_DasiwaREF2VAHybridV1_0_curveproj1025_compat_v001.safetensors',
     'loras/MysticXXX_MMH3-V2.safetensors',
     'loras/H3_Combat_V2.safetensors',
     'loras/Motion_Repair.safetensors',
@@ -519,7 +517,7 @@ cfg.update({
     'free_after_rewrite': True,   # Colab 記憶體比較小：改寫完就把 9B 模型卸載
 })
 cfg.pop('guides', None)
-# 🖼 圖片分頁：Colab 用 P-H3-Image（掛在 PRISM 上）；有沒有裝，看檔案是不是真的在
+# 🖼 圖片分頁：Colab 用 P-H3-Image LoRA；有沒有裝，看檔案是不是真的在
 PH3 = ('loras/p-h3-image_lora_bf16.safetensors', 'text_encoders/p-h3-image_text_encoder_int8_convrot.safetensors',
        'vae/p-h3-image_vae_int8_convrot.safetensors')
 # 🤖 短片 Agent：Colab 上沒有本地大模型，預設改走 Gemini（金鑰在網頁 ⚙ 設定填）

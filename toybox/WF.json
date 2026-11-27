@@ -45,25 +45,9 @@
       "ver": "0.30.1"
     }
   },
-  "53": {
-    "inputs": {
-      "lora_name": "pika_h3_flex_ref2va_v1_bf16.safetensors",
-      "strength_model": 1.0,
-      "model": [
-        "192",
-        0
-      ]
-    },
-    "class_type": "LoraLoaderModelOnly",
-    "_meta": {
-      "title": "LoraLoaderModelOnly",
-      "cnr_id": "comfy-core",
-      "ver": "0.40.0"
-    }
-  },
   "192": {
     "inputs": {
-      "unet_name": "Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors",
+      "unet_name": "Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -162,7 +146,7 @@
   "261": {
     "inputs": {
       "scheduler": "simple",
-      "steps": 12,
+      "steps": 8,
       "denoise": 1,
       "model": [
         "329",
@@ -313,7 +297,7 @@
       "lora_name": "H3_Combat_V2.safetensors",
       "strength_model": 0.6500000000000001,
       "model": [
-        "404",
+        "400",
         0
       ]
     },
@@ -388,7 +372,7 @@
     "inputs": {
       "seed": 245412848694760,
       "cfg": 1,
-      "transition_step": 6,
+      "transition_step": 4,
       "lowres_scale": 0.6000000000000001,
       "rho": 0,
       "w_min": 0.5,
@@ -437,7 +421,7 @@
       "lora_name": "MysticXXX_MMH3-V2.safetensors",
       "strength_model": 0.3500000000000001,
       "model": [
-        "53",
+        "192",
         0
       ]
     },
@@ -497,22 +481,6 @@
       "title": "H3 Semantic Bridge / 模型与设置 (T8 EXP)",
       "cnr_id": "minimax-h3-audio-t8",
       "ver": "2ccd8eb0a4160eef12f00e30b5aefda42d8be577"
-    }
-  },
-  "404": {
-    "inputs": {
-      "lora_name": "minimax_h3_turbo_v4_step600_ema_DasiwaREF2VAHybridV1_0_curveproj1025_compat_v001.safetensors",
-      "strength_model": 1,
-      "model": [
-        "400",
-        0
-      ]
-    },
-    "class_type": "LoraLoaderModelOnly",
-    "_meta": {
-      "title": "LoraLoaderModelOnly",
-      "cnr_id": "comfy-core",
-      "ver": "0.40.0"
     }
   }
 }

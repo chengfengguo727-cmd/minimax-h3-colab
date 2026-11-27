@@ -5,8 +5,8 @@
 
 | 筆記本 | 用途 | 開啟 |
 |---|---|---|
-| **H3_Basic_ComfyUI** | 基礎學習：裝好 ComfyUI＋H3 模型組，**不帶工作流**，自己拉節點 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dseditor/minimax-h3-colab/blob/main/H3_Basic_ComfyUI.ipynb) |
-| **H3_Digital_Human** | 數字人：一張人物照＋一段提示詞 → 會說話的影片；也可以交給桌面版 AI 用 skill 生成 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/dseditor/minimax-h3-colab/blob/main/H3_Digital_Human.ipynb) |
+| **H3_Basic_ComfyUI** | 基礎學習：裝好 ComfyUI＋H3 模型組，**不帶工作流**，自己拉節點 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Basic_ComfyUI.ipynb) |
+| **H3_Digital_Human** | 數字人：一張人物照＋一段提示詞 → 會說話的影片；也可以交給桌面版 AI 用 skill 生成 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Digital_Human.ipynb) |
 | **H3_Toybox** 🧸 | 可愛的網頁前端：參考生成／頭尾格／純文字／延伸影片＋提示詞改寫與剩餘時間；🖼 **選用的圖片分頁**（P-H3-Image 掛在同一顆 H3 上：文生圖、最多 8 張圖編輯，多約 10 GB）；🤖 短片 Agent（本地 MoE 或 Gemini）。只開網頁，不用碰 ComfyUI 介面（約 50 GB 模型，加生圖約 60 GB） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Toybox.ipynb) |
 
 > 一律從上面的按鈕開啟：筆記本改版只要更新這個 repo，按鈕永遠開到最新版，不必再傳新的分享網址。
@@ -19,14 +19,14 @@
 - 執行階段選 **L4 GPU**。A100 也能跑但很耗點數；**T4 跑不動**（int8 模型需要 compute capability 8.0 以上）。
 - （建議）**Hugging Face 唯讀權杖**：左側欄「🔑 密鑰」新增 `HF_TOKEN`，並開啟「筆記本存取權」。沒有也能下載，只是人多時可能被限速。
 
-## L4 實測時間
+## L4 安裝與執行時間
 
 | 步驟 | 時間 |
 |---|---|
 | ① 檢查環境＋安裝 ComfyUI | 約 45 秒 |
 | ② 啟動 ComfyUI | 約 30 秒 |
-| ④ 下載模型（約 37 GB） | 約 1 分鐘 |
-| 生成 10 秒影片（0.4 百萬像素） | 約 4 分鐘 |
+| ④ 下載模型（約 39 GB） | 依下載速度而定 |
+| 生成 10 秒影片（0.4 百萬像素） | 依 GPU 和解析度而定 |
 
 ---
 
@@ -54,7 +54,7 @@
 
 ### 3. ④ 下載模型
 
-ComfyUI 確認正常之後才下載，避免裝壞了還白抓 37 GB。
+ComfyUI 確認正常後再下載約 39 GB 的基礎模型。
 
 ![下載模型](docs/images/04_download_models.png)
 
@@ -107,12 +107,12 @@ ComfyUI 確認正常之後才下載，避免裝壞了還白抓 37 GB。
 
 | 檔案 | 來源 | 大小 |
 |---|---|---|
-| `Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8` | [OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM) | 18.9 GB |
+| `Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_int8_convrot.safetensors` | [OliviaRossi TriPrism TurboFusion](https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion) | 21.1 GB |
 | `qwen3vl_32b_minimax_h3_nvfp4_awq` | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3) | 14.6 GB |
 | `minimax_h3_video_vae_int8_convrot` | Comfy-Org/MiniMax-H3 | 2.6 GB |
 | `minimax_h3_audio_vae_fp32` | Comfy-Org/MiniMax-H3 | 0.6 GB |
 
-主模型是 int8 融合模型，加速已融合，6 步出片，不需要另外掛 LoRA。各模型授權依照其來源。
+主模型使用原生 INT8 ConvRot，已融合 LightX2V Turbo-Fusion。作者建議用 Euler 8 步，影像流位移 12、聲音流位移 3。各模型授權依照其來源。
 
 ## 踩過的坑（筆記本裡已處理）
 
