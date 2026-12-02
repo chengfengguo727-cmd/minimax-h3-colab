@@ -20,6 +20,8 @@ T4 GPU 可開啟獨立的 H3 Toybox 量化版筆記本。
 
 選擇 **T4 GPU**，依序執行 ① 安裝 Toybox 並準備 CUDA 推論引擎、② 下載模型、③ 啟動 Toybox。在 ③ 點「🧸 打開 H3 Toybox（T4）」，到原本的 Toybox 介面輸入提示詞。作品卡可預覽、下載、加入素材庫及重用設定。③ 可勾選 `USE_DRIVE` 保存作品和素材庫。
 
+第 ① 格首次會編譯推論引擎，執行中會顯示目前階段與等待時間。若出現 `KeyboardInterrupt`，可在同一個執行階段重跑 ①，沿用已下載的原始碼與完成的編譯產物。最下方的「查看安裝與 Toybox 紀錄」會列出安裝和啟動紀錄。
+
 兩本筆記本各自只下載圖片或影片所需的模型。權重由 stable-diffusion.cpp 按需從 Colab 磁碟讀取，表中容量為下載大小。
 
 若 Colab 顯示「無法指派後端」，可先連到 CPU 並執行 ① 和 ③ 開啟介面。產生作品需要可用的 GPU。若作品存於 Google 雲端硬碟，使用相同筆記本並勾選 `USE_DRIVE` 可繼續查看。[Colab 資源限制](https://research.google.com/colaboratory/faq.html#resource-limits)

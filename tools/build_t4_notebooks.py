@@ -28,26 +28,78 @@ VIDEO_MODELS = [
      'vae/minimax_h3_audio_vae_fp32.safetensors', 605254808),
 ]
 
-SETUP = '''import shutil
+SETUP = '''import os
+import shutil
+import signal
 import subprocess
 import sys
+import tempfile
+import time
+from contextlib import suppress
 from pathlib import Path
 
 base = Path('/content/h3_t4')
 base.mkdir(parents=True, exist_ok=True)
 models_dir = base / PROFILE / 'models'
-checkout = base / 'minimax-h3-colab'
-if not (checkout / '.git').is_dir():
-    subprocess.run(
-        ['git', 'clone', '--depth', '1', '--branch', 'main',
-         'https://github.com/chengfengguo727-cmd/minimax-h3-colab.git', str(checkout)],
-        check=True,
-    )
-app = checkout / 'toybox'
-subprocess.run(
-    [sys.executable, '-m', 'pip', 'install', '-q', 'av', 'pillow', 'huggingface_hub>=0.34,<2'],
-    check=True,
-)
+install_log = base / f'install-{PROFILE}.log'
+
+
+def run_install_step(label, command, *, cwd=None):
+    started = time.monotonic()
+    last_output = ''
+    print(f'▶ {label}', flush=True)
+    with install_log.open('ab') as log, install_log.open('rb') as reader:
+        log.write(f'\\n--- {label} ---\\n'.encode('utf-8'))
+        log.flush()
+        step_start = reader.seek(0, os.SEEK_END)
+        process = subprocess.Popen(
+            command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            while True:
+                try:
+                    returncode = process.wait(timeout=15)
+                    break
+                except subprocess.TimeoutExpired:
+                    elapsed = int(time.monotonic() - started)
+                    print(f'  {label}仍在進行，已等候 {elapsed} 秒', flush=True)
+                    reader.seek(max(step_start, install_log.stat().st_size - 4000))
+                    recent = '\\n'.join(reader.read().decode('utf-8', 'replace').strip().splitlines()[-4:])
+                    if recent and recent != last_output:
+                        print(recent, flush=True)
+                        last_output = recent
+        except KeyboardInterrupt:
+            if process.poll() is None:
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+            print(f'⏸ 已中斷：{label}', flush=True)
+            raise
+        if returncode:
+            reader.seek(max(step_start, install_log.stat().st_size - 4000))
+            tail = reader.read().decode('utf-8', 'replace').strip()
+            raise RuntimeError(f'{label}失敗（代碼 {returncode}）。紀錄位於 {install_log}\\n{tail}')
+    print(f'✓ {label}完成（{time.monotonic() - started:.0f} 秒）', flush=True)
+
+
+def clone_if_needed(target, repo, ref, required_file, label):
+    if (target / '.git').is_dir() and (target / required_file).is_file():
+        return
+    # Install to a temporary directory so a stopped download never looks like a usable checkout.
+    with tempfile.TemporaryDirectory(prefix='.checkout-', dir=base) as tmp:
+        staged = Path(tmp) / 'repo'
+        run_install_step(label, ['git', 'clone', '--depth', '1', '--branch', ref, repo, str(staged)])
+        if not (staged / required_file).is_file():
+            raise RuntimeError(f'{label}缺少 {required_file}。')
+        if target.exists():
+            target.rename(target.with_name(f'{target.name}.interrupted-{time.time_ns()}'))
+        staged.rename(target)
 
 def prepare_gpu():
     no_gpu = 'Colab 沒有分配 NVIDIA GPU。可開啟 Toybox 查看作品，生成時請重新連到 T4 GPU。'
@@ -55,7 +107,7 @@ def prepare_gpu():
         return None, no_gpu
     probe = subprocess.run(
         ['nvidia-smi', '-i', '0', '--query-gpu=name,compute_cap,memory.total', '--format=csv,noheader'],
-        capture_output=True, text=True,
+        capture_output=True, text=True, timeout=15,
     )
     gpu_info = probe.stdout.strip().split(',')
     if probe.returncode or len(gpu_info) != 3:
@@ -71,36 +123,36 @@ def prepare_gpu():
     source = base / 'stable-diffusion.cpp'
     build = source / f'build-cuda-{arch}'
     sd_cli = build / 'bin' / 'sd-cli'
-    if not (source / '.git').is_dir():
-        subprocess.run(
-            ['git', 'clone', '--depth', '1', '--branch', ENGINE_REF,
-             'https://github.com/leejet/stable-diffusion.cpp.git', str(source)],
-            check=True,
-        )
-    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=source, text=True).strip()
+    clone_if_needed(source, 'https://github.com/leejet/stable-diffusion.cpp.git', ENGINE_REF,
+                    'CMakeLists.txt', '下載推論引擎原始碼')
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=source, text=True, timeout=15).strip()
     if revision != ENGINE_SHA:
         raise RuntimeError(f'推論引擎版本不符。需要 {ENGINE_SHA}，目前是 {revision}。')
     if not sd_cli.is_file():
         nvcc = shutil.which('nvcc') or '/usr/local/cuda/bin/nvcc'
         if not Path(nvcc).is_file() or not shutil.which('cmake'):
             raise RuntimeError('找不到 CUDA 編譯器或 CMake。請使用 Colab 的標準 T4 GPU 執行階段。')
-        subprocess.run(
+        run_install_step(
+            '下載 GGML 子模組',
             ['git', 'submodule', 'update', '--init', '--depth', '1', '--recursive', 'ggml'],
-            cwd=source, check=True,
+            cwd=source,
         )
-        subprocess.run(
+        run_install_step(
+            '設定 CUDA 編譯',
             ['cmake', '-S', str(source), '-B', str(build), '-DCMAKE_BUILD_TYPE=Release',
              f'-DCMAKE_CUDA_COMPILER={nvcc}', f'-DCMAKE_CUDA_ARCHITECTURES={arch}',
              '-DSD_CUDA=ON', '-DSD_CUDA_CUTLASS_PATH:PATH=', '-DSD_USE_UPSTREAM_GGML=OFF',
              '-DSD_BUILD_EXAMPLES=ON'],
-            check=True,
         )
-        subprocess.run(
+        run_install_step(
+            '編譯 sd-cli（首次執行較久）',
             ['cmake', '--build', str(build), '--target', 'sd-cli', '--parallel', '2'],
-            check=True,
         )
+    else:
+        print('沿用已編譯的 sd-cli。', flush=True)
 
-    sd_devices = subprocess.check_output([str(sd_cli), '--list-devices'], text=True)
+    print('▶ 檢查推論引擎的 CUDA 裝置', flush=True)
+    sd_devices = subprocess.check_output([str(sd_cli), '--list-devices'], text=True, timeout=30)
     if 'cuda0' not in sd_devices.lower():
         raise RuntimeError(f'推論引擎沒有偵測到 CUDA 裝置。\\n{sd_devices}')
     print(sd_devices.strip())
@@ -108,9 +160,23 @@ def prepare_gpu():
 
 sd_cli = None
 gpu_note = '推論引擎尚未就緒，請查看第 ① 格的紀錄。'
-sd_cli, gpu_note = prepare_gpu()
+checkout = base / 'minimax-h3-colab'
+app = checkout / 'toybox'
+try:
+    clone_if_needed(checkout, 'https://github.com/chengfengguo727-cmd/minimax-h3-colab.git', 'main',
+                    'toybox/t4_runner.py', '下載 H3 Toybox')
+    run_install_step(
+        '檢查 Python 套件',
+        [sys.executable, '-m', 'pip', 'install', '-q', 'av', 'pillow', 'huggingface_hub>=0.34,<2'],
+    )
+    sd_cli, gpu_note = prepare_gpu()
+except KeyboardInterrupt:
+    gpu_note = '第 ① 格已中斷。在同一個執行階段重跑 ① 就能沿用已完成的下載與編譯。'
 if gpu_note:
     print(gpu_note)
+else:
+    print('✓ 推論引擎已就緒，可以執行第 ② 格。')
+print(f'安裝紀錄：{install_log}')
 '''
 
 DOWNLOAD = '''def download_models():
@@ -207,10 +273,25 @@ if not ui_status['ready']:
 output.serve_kernel_port_as_window(port, anchor_text='🧸 打開 H3 Toybox（T4）')
 '''
 
+DIAGNOSTICS = '''#@title 🔍 查看安裝與 Toybox 紀錄
+from pathlib import Path
+import os
+
+for path in [Path('/content/h3_t4/install-{profile}.log'), Path('/content/h3_t4/{profile}/toybox.log')]:
+    print(path)
+    if path.is_file():
+        with path.open('rb') as log:
+            log.seek(max(0, path.stat().st_size - 12000), os.SEEK_SET)
+            print(log.read().decode('utf-8', 'replace').strip())
+    else:
+        print('尚未產生紀錄。')
+'''
+
 USAGE = '''
 在 Colab 選「執行階段 → 變更執行階段類型 → **T4 GPU**」。執行 ① 安裝、② 下載模型、③ 啟動 Toybox。按「🧸 打開 H3 Toybox（T4）」後，在網頁輸入提示詞並生成。
 
 - Colab 若顯示「無法指派後端」，代表尚未分到 GPU。可先連線至 CPU，執行 ①、③ 開啟介面與作品紀錄。生成要重新連線到 GPU。
+- 第 ① 格首次會編譯 CUDA 引擎，會定期顯示進度。若中斷，在同一個執行階段重跑 ①，已完成的編譯會沿用。可用最下方的「🔍 查看安裝與 Toybox 紀錄」找出失敗的階段。
 - Toybox 的作品卡可預覽、下載、加入素材庫與載入設定。③ 可勾選 USE_DRIVE，把作品和素材庫存到 Google 雲端硬碟。
 - 模型存於 Colab 本機磁碟並按需載入。下載遇到限流時，可在左側「密鑰」加入唯讀 HF_TOKEN 和筆記本存取權，再重跑 ②。
 
@@ -247,5 +328,6 @@ def build_t4_notebooks(md, code):
                  f'WEIGHTS = {model_list}\n\n' + SETUP),
             code('#@title ② 下載此筆記本的模型\n' + DOWNLOAD),
             code(TOYBOX),
+            code(DIAGNOSTICS.format(profile=profile)),
         ]
     return notebooks
