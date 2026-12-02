@@ -20,6 +20,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.t4 [data-full-only] { display: none !important; }
 html, body { margin: 0; height: 100%; color: var(--ink); font: 14px/1.5 var(--font); }
 body {
   background-color: var(--paper);

@@ -2,7 +2,7 @@
 
 在 Google Colab 上用 L4 GPU 跑 **MiniMax H3**（影音一起生成的影片模型），不用自己的顯卡。
 只要有 **Google AI Pro** 訂閱（附 Colab 運算單元）就能上手。
-T4 GPU 可開啟獨立的 MiniMax H3 量化版筆記本。
+T4 GPU 可開啟獨立的 H3 Toybox 量化版筆記本。
 
 | 筆記本 | 用途 | 開啟 |
 |---|---|---|
@@ -18,7 +18,11 @@ T4 GPU 可開啟獨立的 MiniMax H3 量化版筆記本。
 
 ## T4 筆記本
 
-選擇 **T4 GPU**，依序執行 ① 編譯 CUDA 推論引擎、② 下載模型、③ 輸入提示詞並生成。兩本筆記本各自有下載清單，使用 stable-diffusion.cpp 在筆記本內生成與預覽。權重按需從 Colab 磁碟讀取，表中容量為下載大小。
+選擇 **T4 GPU**，依序執行 ① 安裝 Toybox 並準備 CUDA 推論引擎、② 下載模型、③ 啟動 Toybox。在 ③ 點「🧸 打開 H3 Toybox（T4）」，到原本的 Toybox 介面輸入提示詞。作品卡可預覽、下載、加入素材庫及重用設定。③ 可勾選 `USE_DRIVE` 保存作品和素材庫。
+
+兩本筆記本各自只下載圖片或影片所需的模型。權重由 stable-diffusion.cpp 按需從 Colab 磁碟讀取，表中容量為下載大小。
+
+若 Colab 顯示「無法指派後端」，可先連到 CPU 並執行 ① 和 ③ 開啟介面。產生作品需要可用的 GPU。若作品存於 Google 雲端硬碟，使用相同筆記本並勾選 `USE_DRIVE` 可繼續查看。[Colab 資源限制](https://research.google.com/colaboratory/faq.html#resource-limits)
 
 影片版固定使用 OliviaRossi 的 `Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_pruned_w4a8_mixed.safetensors`。首次試跑使用預設 384×224、22 幀。圖片版使用 H3-Image AD-Q2_K 和較小的 P-H3-Image 4B 文字編碼器。[影片模型](https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion) · [圖像模型](https://huggingface.co/AtomicChat/MiniMax-H3-Image-GGUF)
 

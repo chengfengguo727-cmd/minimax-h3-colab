@@ -73,7 +73,7 @@ async function loadLibrary() {
 function cardActions(a) {
   const inTray = state.tray.some(t => t.id === a.id);
   const btns = [];
-  if (state.mode === "ref" || (PICTURE_TRAY.has(state.mode) && a.kind === "image"))
+  if (!state.t4 && (state.mode === "ref" || (PICTURE_TRAY.has(state.mode) && a.kind === "image")))
     btns.push(`<button class="pill small yellow" data-act="add">${inTray ? "已加入 ✓" : "＋參考"}</button>`);
   if (state.mode === "frames" && a.kind === "image") {
     btns.push(`<button class="pill small mint" data-act="first">設為首格</button>`);
@@ -334,6 +334,7 @@ function caretCoords(ta) {
 const menu = { open: false, items: [], index: 0, start: 0 };
 
 function updateMentionMenu() {
+  if (state.t4) return closeMenu();
   if (state.mode !== "ref" && !PICTURE_TRAY.has(state.mode)) return closeMenu();
   const ta = $("#prompt");
   const upto = ta.value.slice(0, ta.selectionStart);
@@ -371,6 +372,10 @@ function insertMention(label, replaceFrom) {
 
 // ------------------------------------------------------------ rewrite + generate
 function requestBody() {
+  if (state.t4) return {
+    mode: state.mode, prompt: $("#prompt").value, t4_size: $("#t4Size").value,
+    t4_frames: +$("#t4Frames").value, seed: $("#seed").value === "" ? null : +$("#seed").value,
+  };
   return {
     mode: state.mode, prompt: $("#prompt").value, tray: state.mode === "ref" || state.mode === "image" ? state.tray : [],
     image_size: state.imageSize,
@@ -388,7 +393,7 @@ function markStale() {
 
 function setBusy(busy, label) {
   state.busy = busy;
-  $("#btnGenerate").disabled = busy;
+  $("#btnGenerate").disabled = busy || (state.t4 && !state.t4.ready);
   $("#btnRewrite").disabled = busy || $("#useRewrite").disabled;
   $("#btnGenerate").textContent = busy ? label : state.mode === "image" ? "🖼 生成圖片" : "🎬 生成影片";
 }
@@ -396,6 +401,7 @@ function setBusy(busy, label) {
 function validate() {
   const body = requestBody();
   if (!body.prompt.trim()) throw new Error("請先寫一段描述喔");
+  if (state.t4) return body;
   if (body.mode === "frames" && !body.first_id && !body.last_id) throw new Error("頭尾格模式至少要放一張首格或尾格");
   if (body.mode === "ref" || body.mode === "image") {
     const valid = new Set(trayLabels().filter(t => t.label).map(t => t.label));
@@ -492,6 +498,10 @@ function jobMedia(j) {
   if (j.status === "error") {
     return `<div class="stage err"><img src="static/img/oops.png" alt=""><div class="slabel">哎呀，這次沒做出來</div></div>`;
   }
+  if (state.t4) {
+    const label = j.status === "queued" ? "等待前面的工作完成" : "載入權重並生成中";
+    return `<div class="stage run"><img src="static/img/mascot.png" alt=""><div class="slabel">${label}</div></div>`;
+  }
   const p = j.progress || { stage: "queued", percent: 0 };
   const color = p.stage === "high" ? "blue" : p.stage === "decode" || p.stage === "join" ? "green" : "";
   return `<div class="stage run"><img src="static/img/mascot.png" alt="">
@@ -522,11 +532,13 @@ function renderJobs() {
   // keep playing videos untouched: only re-render cards whose content changed
   const html = state.jobs.map(j => {
     const skill = j.skill ? (state.config?.skills.find(s => s.id === j.skill)?.title || j.skill) : "";
+    const media = j.image || j.video;
     return `<div class="job" data-id="${j.id}">${jobMedia(j)}<div class="jbody">
       <div class="jmeta"><span class="st ${j.status}">${STATUS[j.status]}</span>
         <span class="task">${TASK_NAME[j.task] || "參考"}${j.extend ? "＋延伸" : ""}</span>
         <span>${j.width ? `${j.width}×${j.height}` : `${j.aspect} ${j.resolution}`}</span>
-        ${j.mode === "image" ? `<span>${(j.refs || []).length} 張參考</span>` :
+        ${state.t4 ? (j.frames ? `<span>${j.frames} 幀 · ${j.seconds} 秒</span>` : "") :
+          j.mode === "image" ? `<span>${(j.refs || []).length} 張參考</span>` :
           `<span>${j.seconds}s</span><span>${INTENSITY[j.intensity] || j.intensity}</span>${skill ? `<span>${esc(skill)}</span>` : ""}`}
         <span>seed ${j.seed}</span><span>${new Date(j.created * 1000).toLocaleString()}</span></div>
       <div class="jprompt" title="${esc(j.prompt)}">${esc(j.prompt)}</div>
@@ -534,15 +546,16 @@ function renderJobs() {
       <div class="jactions">
         <button class="pill small" data-act="reuse">載入設定</button>
         <button class="pill small" data-act="copy">複製提示詞</button>
-        ${j.status === "done" && j.mode === "image" ? `<button class="pill small blue" data-act="tovideo" title="把這張圖當首格，直接生成影片">🎬 變成影片</button>` : ""}
+        ${!state.t4 && j.status === "done" && j.mode === "image" ? `<button class="pill small blue" data-act="tovideo" title="把這張圖當首格，直接生成影片">🎬 變成影片</button>` : ""}
+        ${state.t4 && j.status === "done" && media ? `<a class="btn pill small blue" href="${viewUrl(media)}" download="${esc(media.filename)}">下載</a>` : ""}
         ${j.status === "done" ? `<button class="pill small mint" data-act="tolib">＋加入素材庫</button>` : ""}
-        <button class="pill small" data-act="del">移除</button>
+        <button class="pill small" data-act="del" ${state.t4 && ["queued", "running"].includes(j.status) ? "disabled" : ""}>移除</button>
       </div></div></div>`;
   });
   const cards = [...list.children].filter(c => c.classList.contains("job"));
   const same = cards.length === html.length && cards.every((c, i) => c.dataset.id === state.jobs[i].id);
   if (!same) {
-    list.innerHTML = html.join("") || `<div class="hint">還沒有作品，寫一段描述按下「生成影片」吧！</div>`;
+    list.innerHTML = html.join("") || `<div class="hint">還沒有作品，寫一段描述開始生成吧！</div>`;
     [...list.children].forEach((c, i) => { if (html[i]) c.dataset.html = html[i]; });
     return;
   }
@@ -562,6 +575,14 @@ function schedulePoll(active) {
 }
 
 function reuseJob(job) {
+  if (state.t4) {
+    $("#prompt").value = job.prompt;
+    $("#seed").value = job.seed;
+    $("#t4Size").value = `${job.width}x${job.height}`;
+    if (job.frames) $("#t4Frames").value = job.frames;
+    renderHighlight();
+    return toast("已載入這次的設定");
+  }
   if (job.mode === "image") { state.imageSize = job.image_size || state.imageSize; setTop("image"); }
   else { state.videoMode = job.mode || "ref"; setTop("video"); }
   $("#prompt").value = job.prompt;
@@ -678,6 +699,23 @@ async function loadRuns() {
 // ------------------------------------------------------------ settings
 async function loadConfig() {
   state.config = await api("api/config");
+  if (state.config.t4) {
+    const profile = state.config.t4;
+    state.t4 = profile;
+    document.body.classList.add("t4");
+    for (const tab of $("#topTabs").children) tab.hidden = tab.dataset.top !== profile.profile;
+    state.videoMode = "text";
+    setTop(profile.profile);
+    $("#brandCaption").textContent = profile.profile === "image" ? "T4 文生圖" : "T4 文生影片";
+    $("#prompt").placeholder = profile.profile === "image" ? "描述想生成的圖片，例如主體、場景與光線。" : PLACEHOLDER.text;
+    $("#useRewrite").checked = false;
+    $("#t4SizeOpt").hidden = false;
+    $("#t4Size").innerHTML = profile.sizes.map(s => `<option value="${esc(s)}">${esc(s.replace("x", "×"))}</option>`).join("");
+    $("#t4FramesOpt").hidden = !profile.frames.length;
+    $("#t4Frames").innerHTML = profile.frames.map(n => `<option value="${n}">${n} 幀（${(n / 24).toFixed(2)} 秒）</option>`).join("");
+    showT4Status(profile);
+    return;
+  }
   $("#skill").innerHTML = `<option value="">不使用</option>` +
     state.config.skills.map(s => `<option value="${s.id}">${esc(s.title)}</option>`).join("");
   $("#aspectSeg").innerHTML = `<button data-v="auto" title="頭尾格跟著首格、延伸跟著原片；生圖跟著第一張參考圖">自動</button>` +
@@ -689,6 +727,7 @@ async function loadConfig() {
 
 // The rewriter is optional (Colab can skip its 7 GB download): without it, the switch turns off.
 async function checkRewriter() {
+  if (state.t4) return;
   const rw = state.config.config.rewriter;
   // pictures are rewritten with Qwen's own spec, which only remote providers run (the local 9B is H3-only)
   const imageLocal = state.mode === "image" && (rw.provider || "local") === "local";
@@ -835,12 +874,29 @@ async function saveSettings() {
 
 async function checkComfy() {
   const el = $("#comfyStatus");
+  if (state.t4) {
+    try {
+      showT4Status((await api("api/config")).t4);
+    } catch (e) {
+      showT4Status({ ready: false, detail: "Toybox 連線中斷，請檢查 Colab 執行階段。" });
+    }
+    return;
+  }
   try {
     await api("api/models");
     el.textContent = "ComfyUI 已連線"; el.className = "pill status ok";
   } catch (e) {
     el.textContent = "ComfyUI 未連線"; el.className = "pill status bad";
   }
+}
+
+function showT4Status(status) {
+  state.t4.ready = status.ready;
+  $("#comfyStatus").textContent = status.ready ? "T4 推論已就緒" : "生成尚未就緒";
+  $("#comfyStatus").className = "pill status " + (status.ready ? "ok" : "bad");
+  $("#t4StatusDetail").textContent = status.detail;
+  $("#t4StatusDetail").hidden = !status.detail;
+  $("#btnGenerate").disabled = state.busy || !status.ready;
 }
 
 // ------------------------------------------------------------ wiring
@@ -1022,7 +1078,7 @@ function bind() {
         const item = await api("api/library/from_job", { id: job.id, folder: state.folder });
         state.library.unshift(item);
         renderLibrary();
-        toast("已加入素材庫，可以拿來延伸或當參考 🧵");
+        toast(state.t4 ? "已加入素材庫" : "已加入素材庫，可以拿來延伸或當參考 🧵");
       }
       if (act === "tovideo") await imageToVideo(job);
       if (act === "del") { await api("api/jobs/delete", { id: job.id }); loadJobs(); }

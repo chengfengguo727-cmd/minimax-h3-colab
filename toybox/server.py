@@ -49,6 +49,7 @@ STATS_PATH = DATA / "stats.json"
 # API keys are kept apart from the settings, so settings can sync to Drive while keys stay local.
 SECRETS_PATH = Path(os.environ.get("H3TOYBOX_SECRETS") or DATA / "secrets.json")
 PORT = int(os.environ.get("H3TOYBOX_PORT", 8190))
+T4 = None
 FPS = 24
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
@@ -642,7 +643,8 @@ def add_asset(cfg, filename, body, folder=None, *, from_job=None):
             im.thumbnail((360, 360))
             im.save(thumb, quality=85)
             item["thumb"] = thumb.name
-    shutil.copyfile(stored, Path(cfg["comfy_input_dir"]) / item["comfy_name"])
+    if T4 is None:
+        shutil.copyfile(stored, Path(cfg["comfy_input_dir"]) / item["comfy_name"])
     with lock:
         index = library_index()
         index.insert(0, item)
@@ -658,6 +660,9 @@ def add_output_to_library(cfg, job_id, folder=None, *, reuse=False):
         known = next((i for i in library_index() if i.get("from_job") == job_id and (LIBRARY / i["file"]).is_file()), None)
         if known:
             return known
+    if T4 is not None:
+        name = job["image" if job["mode"] == "image" else "video"]["filename"]
+        return add_asset(cfg, name, safe_child(OUTPUTS, name).read_bytes(), folder, from_job=job_id)
     if job.get("image"):
         tmp = OUTPUTS / f"_lib_{job_id}.png"
         comfy_download(cfg, job["image"], tmp)
@@ -693,7 +698,8 @@ def delete_asset(cfg, asset_id):
     for name in (item["file"], item.get("thumb")):
         if name:
             (LIBRARY / name).unlink(missing_ok=True)
-    (Path(cfg["comfy_input_dir"]) / item["comfy_name"]).unlink(missing_ok=True)
+    if T4 is None:
+        (Path(cfg["comfy_input_dir"]) / item["comfy_name"]).unlink(missing_ok=True)
 
 
 def folder_action(b):
@@ -2368,10 +2374,12 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/library":
                 return self.send_json(library_index())
             if url.path == "/api/jobs":
-                return self.send_json(refresh_jobs(cfg))
+                return self.send_json(load_json(JOBS_PATH, []) if T4 else refresh_jobs(cfg))
             if url.path == "/api/agent/runs":
                 return self.send_json(agent_runs_status())
             if url.path == "/api/config":
+                if T4:
+                    return self.send_json({"t4": T4.status()})
                 wf = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
                 loras = [{"id": k, "name": v["inputs"]["lora_name"], "strength": v["inputs"]["strength_model"]}
                          for k, v in wf.items() if v["class_type"] == "LoraLoaderModelOnly"]
@@ -2379,10 +2387,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"config": public_config(cfg), "skills": load_skills(cfg), "aspects": list(ASPECTS), "image_sizes": list(IMAGE_SIZES),
                                        "lora_nodes": loras, "rewrite_seconds": stats["rewrite"]})
             if url.path == "/api/models":
+                if T4:
+                    return self.send_json([])
                 info = comfy(cfg, "/object_info/CLIPLoader")
                 names = info["CLIPLoader"]["input"]["required"]["clip_name"][0]
                 return self.send_json([n for n in names if "qwen3.5" in n.lower() or "rewriter" in n.lower()])
             if url.path == "/api/view":
+                if T4:
+                    query = dict(urllib.parse.parse_qsl(url.query))
+                    return self.send_file(safe_child(OUTPUTS, query.get("filename", "")))
                 q = urllib.parse.urlencode(dict(urllib.parse.parse_qsl(url.query)))
                 with urllib.request.urlopen(cfg["comfy_url"].rstrip("/") + "/view?" + q) as r:
                     data = r.read()
@@ -2400,6 +2413,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         cfg = load_config()
         try:
+            if T4 and (url.path.startswith("/api/agent/") or url.path in (
+                "/api/config", "/api/rewrite", "/api/rewriter/test"
+            )):
+                raise ValueError("這個 T4 筆記本只提供純文字生成。")
             if url.path == "/api/upload":
                 name = urllib.parse.unquote(self.headers.get("X-Filename", "upload"))
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
@@ -2430,6 +2447,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(rewrite(cfg, b))
             if url.path == "/api/generate":
                 b = self.body_json()
+                if T4:
+                    return self.send_json(T4.submit(b))
                 return self.send_json(generate_image(cfg, b) if b.get("mode") == "image" else generate(cfg, b))
             if url.path == "/api/agent/start":
                 return self.send_json(agent_start(cfg, self.body_json()))
@@ -2446,7 +2465,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/jobs/delete":
                 job_id = self.body_json()["id"]
                 with lock:
-                    save_json(JOBS_PATH, [j for j in load_json(JOBS_PATH, []) if j["id"] != job_id])
+                    jobs = load_json(JOBS_PATH, [])
+                    if T4 and any(j["id"] == job_id and j["status"] in ("queued", "running") for j in jobs):
+                        raise ValueError("請等這個工作結束再移除。")
+                    save_json(JOBS_PATH, [j for j in jobs if j["id"] != job_id])
                 return self.send_json({"ok": True})
             if url.path == "/api/config":
                 new = self.body_json()
@@ -2471,13 +2493,24 @@ def safe_child(base, rel):
 if __name__ == "__main__":
     LIBRARY.mkdir(parents=True, exist_ok=True)
     OUTPUTS.mkdir(parents=True, exist_ok=True)
-    n = restore_inputs(load_config())
-    if n:
-        print(f"Restored {n} library files into ComfyUI's input folder")
-    # Windows lets a second process bind the same port when SO_REUSEADDR is set; an old server
-    # would then keep answering. Refuse instead, so a double start fails loudly.
+    # Bind before restoring jobs so a duplicate server cannot change active jobs.
     ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    MONITOR.start()
+    t4_settings = os.environ.get("H3TOYBOX_T4_SETTINGS")
+    if t4_settings:
+        from t4_runner import T4Runner
+
+        settings = json.loads(Path(t4_settings).read_text(encoding="utf-8"))
+        T4 = T4Runner(settings, OUTPUTS, Path(t4_settings).parent / "logs", save_job)
+        for job in load_json(JOBS_PATH, []):
+            if job["status"] in ("queued", "running"):
+                job.update(status="error", error="先前的執行階段已中斷，請載入設定後重新生成。")
+                save_job(job)
+    else:
+        n = restore_inputs(load_config())
+        if n:
+            print(f"Restored {n} library files into ComfyUI's input folder")
+    if T4 is None:
+        MONITOR.start()
     print(f"H3 Toybox running at http://127.0.0.1:{PORT}  (data: {DATA})")
     httpd.serve_forever()

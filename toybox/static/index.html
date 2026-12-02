@@ -12,11 +12,11 @@
   <div class="brand">
     <img class="brand-mascot" src="static/img/mascot.png" alt="">
     <h1 class="rainbow"><span>H</span><span>3</span> <span>T</span><span>o</span><span>y</span><span>b</span><span>o</span><span>x</span></h1>
-    <small>把想像丟進玩具箱，搖一搖就變成影片</small>
+    <small id="brandCaption">把想像丟進玩具箱，搖一搖就變成影片</small>
   </div>
   <div class="topbar-right">
     <span id="comfyStatus" class="pill status">連線中…</span>
-    <button id="openSettings" class="pill">⚙ 設定</button>
+    <button id="openSettings" class="pill" data-full-only>⚙ 設定</button>
   </div>
 </header>
 
@@ -50,13 +50,13 @@
       <button data-top="projects" class="top proj-tab" hidden title="劇集專案：影片劇・廣播劇・AVG">📁 專案</button>
     </div>
 
-    <div class="modes" id="modeTabs">
+    <div class="modes" id="modeTabs" data-full-only>
       <button data-mode="ref" class="mode pink active"><b>🧸 參考生成</b><small>圖片・影片・聲音當參考</small></button>
       <button data-mode="frames" class="mode blue"><b>🎞 頭尾格</b><small>指定第一格、最後一格</small></button>
       <button data-mode="text" class="mode yellow"><b>✏️ 純文字</b><small>只靠一段描述</small></button>
     </div>
 
-    <div id="refArea">
+    <div id="refArea" data-full-only>
       <div class="area-head"><span>參考素材</span><span class="hint" id="refHint">在素材庫按「＋參考」加入，再用 <b>@</b> 標記；影片可以切成「延伸」</span></div>
       <div id="tray" class="tray"></div>
     </div>
@@ -77,11 +77,11 @@
     </div>
 
     <div class="options">
-      <div class="opt">
+      <div class="opt" data-full-only>
         <label>畫面比例</label>
         <div class="seg" id="aspectSeg"></div>
       </div>
-      <div class="opt" data-only="image">
+      <div class="opt" data-only="image" data-full-only>
         <label>圖片尺寸（長邊）</label>
         <div class="seg" id="imgSizeSeg"></div>
       </div>
@@ -93,29 +93,37 @@
         <label>規劃模型</label>
         <select id="agentPlanner"><option value="openai">🧠 本地 MoE（OpenAI 相容端點）</option><option value="gemini">💎 Gemini</option></select>
       </div>
-      <div class="opt" data-only="video agent">
+      <div class="opt" data-only="video agent" data-full-only>
         <label>解析度</label>
         <div class="seg" id="resSeg">
           <button data-v="480P">480P</button><button data-v="720P" class="active">720P</button><button data-v="1080P">1080P</button>
         </div>
       </div>
-      <div class="opt" data-only="video">
+      <div class="opt" data-only="video" data-full-only>
         <label>秒數 <b id="secondsVal">10</b> 秒 <span id="extendNote" class="hint" hidden>（前 0.9 秒是接縫，會被剪掉）</span></label>
         <input id="seconds" type="range" min="3" max="15" step="1" value="10">
       </div>
-      <div class="opt" data-only="video agent">
+      <div class="opt" data-only="video agent" data-full-only>
         <label>動作強度 <span class="tip" title="關：只套用文戲 LoRA；開啟：套用全部 LoRA，動作 LoRA 強度依等級縮放">?</span></label>
         <div class="seg" id="intensitySeg">
           <button data-v="off" class="active">關（文戲）</button><button data-v="low">低</button><button data-v="mid">中</button><button data-v="high">高</button>
         </div>
       </div>
-      <div class="opt" data-only="video">
+      <div class="opt" data-only="video" data-full-only>
         <label>導演 Skill</label>
         <select id="skill"><option value="">不使用</option></select>
       </div>
-      <div class="opt" data-only="video">
+      <div class="opt" data-only="video" data-full-only>
         <label>速度</label>
         <label class="switch"><input id="fastMode" type="checkbox" checked><span></span> ⚡ 快速模式 <small class="hint" id="fastHint">8 步</small></label>
+      </div>
+      <div class="opt" id="t4SizeOpt" hidden>
+        <label for="t4Size">解析度</label>
+        <select id="t4Size"></select>
+      </div>
+      <div class="opt" id="t4FramesOpt" hidden>
+        <label for="t4Frames">影片長度</label>
+        <select id="t4Frames"></select>
       </div>
       <div class="opt" data-only="video image">
         <label>Seed（空白＝隨機）</label>
@@ -137,9 +145,10 @@
     <div id="agentPanel" class="agent-panel" hidden></div>
 
     <div class="rewrite-row" id="rewriteRow">
-      <label class="switch"><input id="useRewrite" type="checkbox" checked><span></span> ✨ 提示詞改寫</label>
+      <label class="switch" data-full-only><input id="useRewrite" type="checkbox" checked><span></span> ✨ 提示詞改寫</label>
+      <span class="hint" id="t4StatusDetail" aria-live="polite" hidden></span>
       <div class="actions">
-        <button id="btnRewrite" class="pill">改寫預覽</button>
+        <button id="btnRewrite" class="pill" data-full-only>改寫預覽</button>
         <button id="btnGenerate" class="pill big blue">🎬 生成影片</button>
       </div>
     </div>
