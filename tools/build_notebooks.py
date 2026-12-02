@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""產生兩本 Colab 筆記本（在 repo 根目錄執行：python tools/build_notebooks.py）
+"""產生 Colab 筆記本（在 repo 根目錄執行：python tools/build_notebooks.py）
   H3_Basic_ComfyUI.ipynb   基礎：ComfyUI＋H3 模型組，不帶工作流
   H3_Digital_Human.ipynb   數字人：基礎＋工作流＋上傳照片／貼提示詞／生成
 筆記本是產物，要改請改這支再重新產生。"""
 import json, io, os
+from build_t4_notebooks import build_t4_notebooks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -573,9 +574,12 @@ NOTEBOOKS = {
     'H3_Basic_ComfyUI.ipynb': [HEAD_BASIC, cells[1], C2_BASIC, C3_BASIC, cells[4], cells[5], cells[9]],
     'H3_Toybox.ipynb': TOYBOX,
 }
+T4_NOTEBOOKS = build_t4_notebooks(md, code)
+NOTEBOOKS.update(T4_NOTEBOOKS)
 for fname, cs in NOTEBOOKS.items():
     nb = {'cells': cs,
-          'metadata': {'accelerator': 'GPU', 'colab': {'provenance': [], 'gpuType': 'L4'},
+          'metadata': {'accelerator': 'GPU',
+                       'colab': {'provenance': [], 'gpuType': 'T4' if fname in T4_NOTEBOOKS else 'L4'},
                        'kernelspec': {'name': 'python3', 'display_name': 'Python 3'}},
           'nbformat': 4, 'nbformat_minor': 0}
     io.open(fname, 'w', encoding='utf-8', newline='\n').write(json.dumps(nb, ensure_ascii=False, indent=1) + '\n')

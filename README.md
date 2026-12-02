@@ -2,21 +2,30 @@
 
 在 Google Colab 上用 L4 GPU 跑 **MiniMax H3**（影音一起生成的影片模型），不用自己的顯卡。
 只要有 **Google AI Pro** 訂閱（附 Colab 運算單元）就能上手。
+T4 GPU 可開啟獨立的 MiniMax H3 量化版筆記本。
 
 | 筆記本 | 用途 | 開啟 |
 |---|---|---|
 | **H3_Basic_ComfyUI** | 基礎學習：裝好 ComfyUI＋H3 模型組，**不帶工作流**，自己拉節點 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Basic_ComfyUI.ipynb) |
 | **H3_Digital_Human** | 數字人：一張人物照＋一段提示詞 → 會說話的影片；也可以交給桌面版 AI 用 skill 生成 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Digital_Human.ipynb) |
 | **H3_Toybox** 🧸 | 可愛的網頁前端：參考生成／頭尾格／純文字／延伸影片＋提示詞改寫與剩餘時間；🖼 **選用的圖片分頁**（P-H3-Image 掛在同一顆 H3 上：文生圖、最多 8 張圖編輯，多約 10 GB）；🤖 短片 Agent（本地 MoE 或 Gemini）。只開網頁，不用碰 ComfyUI 介面（約 50 GB 模型，加生圖約 60 GB） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_Toybox.ipynb) |
+| **H3_T4_Text_to_Image** | T4 文生圖實驗版。H3-Image AD-Q2_K GGUF、4B 編碼器和圖片 VAE，模型約 13.9 GB | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_T4_Text_to_Image.ipynb) |
+| **H3_T4_Text_to_Video** | T4 文生影片實驗版。OliviaRossi TriPrism TurboFusion W4A8 Mixed，預設生成約 0.9 秒的有聲 MP4，模型約 31.5 GB | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/chengfengguo727-cmd/minimax-h3-colab/blob/main/H3_T4_Text_to_Video.ipynb) |
 
 > 一律從上面的按鈕開啟：筆記本改版只要更新這個 repo，按鈕永遠開到最新版，不必再傳新的分享網址。
 
 ---
 
-## 需要準備
+## T4 筆記本
+
+選擇 **T4 GPU**，依序執行 ① 編譯 CUDA 推論引擎、② 下載模型、③ 輸入提示詞並生成。兩本筆記本各自有下載清單，使用 stable-diffusion.cpp 在筆記本內生成與預覽。權重按需從 Colab 磁碟讀取，表中容量為下載大小。
+
+影片版固定使用 OliviaRossi 的 `Sulphur3_10ErosMax_SingularityV2_TriPRISM_TurboFusion_realism_pruned_w4a8_mixed.safetensors`。首次試跑使用預設 384×224、22 幀。圖片版使用 H3-Image AD-Q2_K 和較小的 P-H3-Image 4B 文字編碼器。[影片模型](https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion) · [圖像模型](https://huggingface.co/AtomicChat/MiniMax-H3-Image-GGUF)
+
+## 需要準備（L4 筆記本）
 
 - **Google AI Pro 訂閱**（Colab Pro 的運算單元）。L4 約每小時 1.5 個運算單元。
-- 執行階段選 **L4 GPU**。A100 也能跑但很耗點數；**T4 跑不動**（int8 模型需要 compute capability 8.0 以上）。
+- 三本 L4 筆記本的執行階段選 **L4 GPU**。A100 也能用，但消耗較多點數。這些筆記本的環境檢查要求 compute capability 8.0 以上。
 - （建議）**Hugging Face 唯讀權杖**：左側欄「🔑 密鑰」新增 `HF_TOKEN`，並開啟「筆記本存取權」。沒有也能下載，只是人多時可能被限速。
 
 ## L4 安裝與執行時間
